@@ -1012,9 +1012,25 @@ func AddImageIDFile(installChrootRootDir string, buildNumber string) (err error)
 	ReportAction("Creating image-id file")
 
 	// Get the current time in UTC and in format "YYYYMMDDHHMMSS"
-	imageBuildDate := time.Now().UTC().Format("20060102150405")
+	imageBuildDate := func() string {
+		t, err := strconv.ParseInt(os.Getenv("SOURCE_DATE_EPOCH"), 10, 64)
+		if err == nil {
+			return time.Unix(t, 0).UTC().Format("20060102150405")
+		}
+		return time.Now().UTC().Format("20060102150405")
+	}()
 
-	imageIDContent := fmt.Sprintf("BUILD_NUMBER=%s\nIMAGE_BUILD_DATE=%s\nIMAGE_UUID=%s\n", buildNumber, imageBuildDate, uuid.New().String())
+	uuidStr := func() string {
+		t, err := strconv.ParseInt(os.Getenv("SOURCE_DATE_EPOCH"), 10, 64)
+		if err == nil {
+			return uuid.NewSHA1(uuid.NameSpaceOID, []byte(strconv.FormatInt(t, 10))).String()
+		}
+		return uuid.New().String()
+	}()
+
+	imageIDContent := fmt.Sprintf(
+		"BUILD_NUMBER=%s\nIMAGE_BUILD_DATE=%s\nIMAGE_UUID=%s\n",
+		buildNumber, imageBuildDate, uuidStr)
 	imageIDFilePath := filepath.Join(installChrootRootDir, imageIDFile)
 
 	fileCreateErr := file.Create(imageIDFilePath, imageIDFilePerms)
