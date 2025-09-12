@@ -4,6 +4,10 @@
 package formats
 
 import (
+	"fmt"
+	"os"
+	"strings"
+	"time"
 	"github.com/microsoft/azurelinux/toolkit/tools/internal/shell"
 	"github.com/microsoft/azurelinux/toolkit/tools/internal/systemdependency"
 )
@@ -24,10 +28,25 @@ func (t *TarGzip) Convert(input, output string, isInputFile bool) (err error) {
 		return
 	}
 
+	sourceDateEpoch := os.Getenv("SOURCE_DATE_EPOCH")
+	if sourceDateEpoch == "" {
+		println("SOURCE_DATE_EPOCH not set, using current time")
+		sourceDateEpoch = fmt.Sprintf("%d", time.Now().Unix())
+	}
+
+	tarFlags := "--sort=name --format=posix " +
+		"--pax-option=exthdr.name=%d/PaxHeaders/%f " +
+		"--pax-option=delete=atime,delete=ctime " +
+		"--clamp-mtime --mtime=@" + sourceDateEpoch + " " +
+		"--numeric-owner --owner=0 --group=0 " +
+		"--mode=go+u,go-w"
+
+	println("Using set TAR_FLAGS:", tarFlags)
+	tarFlagArgs := strings.Fields(tarFlags)
 	if isInputFile {
-		err = shell.ExecuteLive(squashErrors, "tar", "--xattrs", "--selinux", "-I", tool, "-cf", output, input)
+		args := append([]string{"--xattrs", "--selinux"}, tarFlagArgs...); args = append(args, "-I", tool, "-cf", output, input); err = shell.ExecuteLive(squashErrors, "tar", args...)
 	} else {
-		err = shell.ExecuteLive(squashErrors, "tar", "--xattrs", "--selinux", "-I", tool, "-cf", output, "-C", input, ".")
+		args := append([]string{"--xattrs", "--selinux"}, tarFlagArgs...); args = append(args, "-I", tool, "-cf", output, "-C", input, "."); err = shell.ExecuteLive(squashErrors, "tar", args...)
 	}
 
 	return

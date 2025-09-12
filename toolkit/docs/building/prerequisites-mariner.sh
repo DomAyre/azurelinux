@@ -68,7 +68,7 @@ if [ "$INSTALL_PREREQS" = true ]; then
         echo "Using standard Go version: $GOLANG_PKG"
     fi
     
-    tdnf -y install \
+    tdnf --snapshottime=$SOURCE_DATE_EPOCH -y install \
     acl \
     binutils \
     cdrkit \
